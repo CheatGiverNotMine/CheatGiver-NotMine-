@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mod Gallery</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <h1>Mod Gallery</h1>
+    <p class="lead">A simple page to list, preview and install mods. Add mods to <code>docs/mods.json</code>.</p>
+    <div class="controls">
+      <input id="search" placeholder="Search mods by name, author or tags" />
+    </div>
+  </header>
+
+  <main>
+    <section id="mods" class="mods-grid" aria-live="polite"></section>
+  </main>
+
+  <template id="mod-card-template">
+    <article class="mod-card">
+      <img class="mod-thumb" src="" alt="Mod thumbnail" />
+      <div class="mod-body">
+        <h2 class="mod-title"></h2>
+        <p class="mod-meta"></p>
+        <p class="mod-desc"></p>
+        <div class="mod-tags"></div>
+        <div class="mod-actions">
+          <a class="btn btn-download" target="_blank" rel="noopener">Download</a>
+          <button class="btn btn-toggle">Instructions</button>
+        </div>
+        <pre class="mod-instructions" hidden></pre>
+      </div>
+    </article>
+  </template>
+
+  <script>
+    async function loadMods () {
+      try {
+        const res = await fetch('./mods.json');
+        const mods = await res.json();
+        renderMods(mods);
+      } catch (err) {
+        document.getElementById('mods').innerText = 'Failed to load mods.json: ' + err.message;
+      }
+    }
+
+    function renderMods (mods) {
+      const container = document.getElementById('mods');
+      container.innerHTML = '';
+      const tpl = document.getElementById('mod-card-template');
+
+      mods.forEach(mod => {
+        const node = tpl.content.cloneNode(true);
+        const card = node.querySelector('.mod-card');
+        const thumb = node.querySelector('.mod-thumb');
+        const title = node.querySelector('.mod-title');
+        const meta = node.querySelector('.mod-meta');
+        const desc = node.querySelector('.mod-desc');
+        const tagsEl = node.querySelector('.mod-tags');
+        const download = node.querySelector('.btn-download');
+        const toggle = node.querySelector('.btn-toggle');
+        const instructions = node.querySelector('.mod-instructions');
+
+        thumb.src = mod.thumbnail || 'data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22180%22><rect width=%22300%22 height=%22180%22 fill=%22%23ddd%22/><text x=%22150%22 y=%2290%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22%23666%22>No+Thumbnail</text></svg>';
+        thumb.alt = (mod.name || 'Mod') + ' thumbnail';
+        title.textContent = mod.name || 'Unnamed Mod';
+        meta.textContent = `${mod.author || 'Unknown author'} • v${mod.version || '0.0.0'}`;
+        desc.textContent = mod.description || '';
+        download.href = mod.download_url || '#';
+        download.textContent = mod.download_text || 'Download';
+
+        instructions.textContent = (mod.install_instructions || 'No instructions provided.');
+
+        (mod.tags || []).forEach(t => {
+          const span = document.createElement('span');
+          span.className = 'tag';
+          span.textContent = t;
+          tagsEl.appendChild(span);
+        });
+
+        toggle.addEventListener('click', () => {
+          const hidden = instructions.hasAttribute('hidden');
+          if (hidden) instructions.removeAttribute('hidden'); else instructions.setAttribute('hidden', '');
+          toggle.textContent = hidden ? 'Hide' : 'Instructions';
+        });
+
+        container.appendChild(node);
+      });
+    }
+
+    function filterMods (query) {
+      query = (query || '').toLowerCase().trim();
+      fetch('./mods.json').then(r => r.json()).then(mods => {
+        if (!query) return renderMods(mods);
+        const filtered = mods.filter(m => {
+          const hay = (m.name + ' ' + (m.author||'') + ' ' + (m.tags||[]).join(' ') + ' ' + (m.description||'')).toLowerCase();
+          return hay.includes(query);
+        });
+        renderMods(filtered);
+      }).catch(err => console.error(err));
+    }
+
+    document.getElementById('search').addEventListener('input', (e) => filterMods(e.target.value));
+
+    window.addEventListener('DOMContentLoaded', loadMods);
+  </script>
+</body>
+</html>
